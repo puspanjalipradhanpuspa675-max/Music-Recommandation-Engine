@@ -1,0 +1,88 @@
+import streamlit as st
+import pandas as pd
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics.pairwise import cosine_similarity
+
+st.set_page_config(page_title="Music Recommender", layout="centered")
+
+st.title("🎵 Music Recommendation System")
+st.write("Select a song and get similar recommendations")
+
+# ---------- LOAD DATA ----------
+try:
+    df = pd.read_csv("datar.csv")
+    st.success("CSV loaded successfully")
+
+except Exception as e:
+    st.error(f"CSV loading failed: {e}")
+    st.stop()
+
+# ---------- CHECK COLUMNS ----------
+required_cols = [
+    'song_name', 'danceability', 'energy', 'loudness',
+    'speechiness', 'acousticness', 'instrumentalness',
+    'liveness', 'valence', 'tempo'
+]
+
+missing = [col for col in required_cols if col not in df.columns]
+
+if missing:
+    st.error(f"Missing columns: {missing}")
+    st.stop()
+
+# ---------- CLEAN DATA ----------
+df = df[required_cols]
+df = df.dropna(subset=['song_name'])
+df = df.drop_duplicates(subset='song_name')
+df = df.reset_index(drop=True)
+
+st.write("Total songs:", len(df))
+
+# ---------- FEATURE ENGINEERING ----------
+features = df.drop('song_name', axis=1)
+
+scaler = StandardScaler()
+scaled = scaler.fit_transform(features)
+
+similarity = cosine_similarity(scaled)
+
+# ---------- CLEAN SONG MATCH ----------
+df['song_clean'] = df['song_name'].str.strip().str.lower()
+
+# ---------- RECOMMEND FUNCTION ----------
+def recommend(song):
+
+    song = str(song).strip().lower()
+
+    match = df[df['song_clean'] == song]
+
+    if match.empty:
+        return []
+
+    idx = match.index[0]
+
+    scores = list(enumerate(similarity[idx]))
+
+    top = sorted(scores, key=lambda x: x[1], reverse=True)[1:6]
+
+    return [
+        (df.iloc[i]['song_name'], round(score, 3))
+        for i, score in top
+    ]
+
+# ---------- UI ----------
+songs = sorted(df['song_name'].unique())
+
+selected_song = st.selectbox("🎧 Choose a song", songs)
+
+if st.button("Recommend Songs"):
+
+    results = recommend(selected_song)
+
+    if len(results) == 0:
+        st.warning("No recommendations found!")
+    else:
+        st.success("Recommended Songs:")
+
+        for i, (song, score) in enumerate(results, 1):
+            st.write(f"{i}. {song} (score: {score})")

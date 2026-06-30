@@ -1,0 +1,52 @@
+import pandas as pd
+
+# STEP 1: Load dataset (VERY IMPORTANT)
+df = pd.read_csv("genres_v2.csv")
+
+# STEP 2: Select important columns
+df = df[['song_name','danceability','energy','loudness',
+         'speechiness','acousticness','instrumentalness',
+         'liveness','valence','tempo']]
+
+# STEP 3: Clean data
+df = df.dropna()
+df = df.drop_duplicates(subset='song_name')
+df = df.reset_index(drop=True)
+
+print("✅ Data Loaded Successfully")
+print(df.head())
+
+# STEP 4: Scaling
+from sklearn.preprocessing import StandardScaler
+
+features = df.drop('song_name', axis=1)
+scaler = StandardScaler()
+scaled_features = scaler.fit_transform(features)
+
+# STEP 5: Similarity
+from sklearn.metrics.pairwise import cosine_similarity
+
+similarity = cosine_similarity(scaled_features)
+
+# STEP 6: Recommendation function
+def recommend(song_name):
+    if song_name not in df['song_name'].values:
+        print("❌ Song not found")
+        return
+    
+    index = df[df['song_name'] == song_name].index[0]
+    distances = list(enumerate(similarity[index]))
+    
+    songs = sorted(distances, key=lambda x: x[1], reverse=True)[1:6]
+    
+    print(f"\n🎵 Recommendations for '{song_name}':\n")
+    
+    for i in songs:
+        print(df.iloc[i[0]].song_name)
+
+# STEP 7: Test (IMPORTANT)
+print("\nSample songs:")
+print(df['song_name'].head(5))
+
+# Change this to any song from above output
+recommend(df['song_name'][0])
